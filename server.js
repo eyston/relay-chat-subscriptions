@@ -32,6 +32,27 @@ io.on('connect', connect);
 
 bots.start();
 
+// Log one line per request: method, path (query string stripped, since GraphQL
+// GET requests carry query/variables there), status, duration. No bodies or headers.
+app.use((req, res, next) => {
+  const start = Date.now();
+  let logged = false;
+  const log = (status) => {
+    if (logged) return;
+    logged = true;
+    const urlPath = req.originalUrl.split('?')[0];
+    const line = `${req.method} ${urlPath} ${status} ${Date.now() - start}ms`;
+    if (status === 'aborted' || status >= 500) {
+      console.error(line);
+    } else {
+      console.log(line);
+    }
+  };
+  res.on('finish', () => log(res.statusCode));
+  res.on('close', () => log('aborted'));
+  next();
+});
+
 app.use(compression());
 app.use(express.static(path.resolve(__dirname, 'public')));
 
